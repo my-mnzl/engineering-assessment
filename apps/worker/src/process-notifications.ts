@@ -1,3 +1,4 @@
+import { ApplicationNotFoundError } from "@assessment/contracts";
 import type { PrismaClient } from "@assessment/database";
 import type { NotificationSender } from "./notification-provider.js";
 
@@ -40,7 +41,7 @@ export async function processNotificationBatch(
       });
 
       if (!application) {
-        throw new Error(`application ${job.applicationId} no longer exists`);
+        throw new ApplicationNotFoundError(job.applicationId);
       }
 
       const payload = JSON.parse(job.payload) as { status: string };
