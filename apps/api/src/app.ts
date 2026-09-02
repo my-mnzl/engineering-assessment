@@ -4,7 +4,9 @@ import cors from "@fastify/cors";
 import Fastify from "fastify";
 import {
   ApplicationNotFoundError,
-  getApplication,
+  InvalidTransitionError,
+  StaleEventError,
+  getApplicationForCustomer,
   recordStatusEvent,
 } from "./application-service.js";
 
@@ -29,9 +31,10 @@ export function buildApp(options: BuildAppOptions = {}) {
         return reply.code(401).send({ error: "customer identity is required" });
       }
 
-      const application = await getApplication(
+      const application = await getApplicationForCustomer(
         database,
         request.params.applicationId,
+        customerId,
       );
 
       if (!application) {
@@ -59,15 +62,32 @@ export function buildApp(options: BuildAppOptions = {}) {
       );
 
       try {
-        const application = await recordStatusEvent(
+        const result = await recordStatusEvent(
           database,
           request.params.applicationId,
           parsed.data,
         );
-        return reply.code(202).send({ application });
+
+        const statusCode = result.outcome === "duplicate" ? 200 : 202;
+        return reply.code(statusCode).send({
+          outcome: result.outcome,
+          application: result.application,
+        });
       } catch (error) {
         if (error instanceof ApplicationNotFoundError) {
           return reply.code(404).send({ error: "application not found" });
+        }
+        if (error instanceof StaleEventError) {
+          return reply.code(409).send({
+            error: "stale_event",
+            message: error.message,
+          });
+        }
+        if (error instanceof InvalidTransitionError) {
+          return reply.code(409).send({
+            error: "invalid_transition",
+            message: error.message,
+          });
         }
         throw error;
       }
