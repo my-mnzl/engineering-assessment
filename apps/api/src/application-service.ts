@@ -1,44 +1,24 @@
 import { randomUUID } from "node:crypto";
 import {
+  ApplicationNotFoundError,
+  InvalidTransitionError,
   isValidTransition,
+  StaleEventError,
   type ApplicationStatus,
   type ApplicationView,
   type StatusEventInput,
 } from "@assessment/contracts";
 import { Prisma, type PrismaClient } from "@assessment/database";
 
-export class ApplicationNotFoundError extends Error {
-  constructor(applicationId: string) {
-    super(`Application ${applicationId} was not found`);
-    this.name = "ApplicationNotFoundError";
-  }
-}
-
-export class StaleEventError extends Error {
-  constructor(applicationId: string, eventId: string) {
-    super(
-      `Event ${eventId} for application ${applicationId} is not newer than the most recently accepted event`,
-    );
-    this.name = "StaleEventError";
-  }
-}
-
-export class InvalidTransitionError extends Error {
-  constructor(
-    applicationId: string,
-    from: ApplicationStatus,
-    to: ApplicationStatus,
-  ) {
-    super(
-      `Application ${applicationId} cannot transition from ${from} to ${to}`,
-    );
-    this.name = "InvalidTransitionError";
-  }
-}
-
 /** Signals that a concurrent request recorded this eventId first. Only used
  * to unwind the transaction; never leaves recordStatusEvent. */
-class RaceDuplicateSignal extends Error {}
+class RaceDuplicateSignal extends Error {
+  constructor() {
+    super("Race condition: duplicate event detected");
+    this.name = "RaceDuplicateSignal";
+    Object.setPrototypeOf(this, RaceDuplicateSignal.prototype);
+  }
+}
 
 export type RecordStatusEventOutcome = "accepted" | "duplicate";
 

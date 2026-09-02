@@ -1,14 +1,13 @@
-import { statusEventSchema } from "@assessment/contracts";
-import { prisma, type PrismaClient } from "@assessment/database";
-import cors from "@fastify/cors";
-import Fastify from "fastify";
 import {
   ApplicationNotFoundError,
   InvalidTransitionError,
   StaleEventError,
-  getApplicationForCustomer,
-  recordStatusEvent,
-} from "./application-service.js";
+  statusEventSchema,
+} from "@assessment/contracts";
+import { prisma, type PrismaClient } from "@assessment/database";
+import cors from "@fastify/cors";
+import Fastify from "fastify";
+import { getApplicationForCustomer, recordStatusEvent } from "./application-service.js";
 
 interface BuildAppOptions {
   database?: PrismaClient;
@@ -38,7 +37,10 @@ export function buildApp(options: BuildAppOptions = {}) {
       );
 
       if (!application) {
-        return reply.code(404).send({ error: "application not found" });
+        return reply.code(404).send({
+          error: "application_not_found",
+          message: "application not found",
+        });
       }
 
       return application;
@@ -75,17 +77,20 @@ export function buildApp(options: BuildAppOptions = {}) {
         });
       } catch (error) {
         if (error instanceof ApplicationNotFoundError) {
-          return reply.code(404).send({ error: "application not found" });
+          return reply.code(error.statusCode).send({
+            error: error.code.toLowerCase(),
+            message: error.message,
+          });
         }
         if (error instanceof StaleEventError) {
-          return reply.code(409).send({
-            error: "stale_event",
+          return reply.code(error.statusCode).send({
+            error: error.code.toLowerCase(),
             message: error.message,
           });
         }
         if (error instanceof InvalidTransitionError) {
-          return reply.code(409).send({
-            error: "invalid_transition",
+          return reply.code(error.statusCode).send({
+            error: error.code.toLowerCase(),
             message: error.message,
           });
         }

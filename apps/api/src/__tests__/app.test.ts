@@ -94,7 +94,10 @@ describe("application API", () => {
     // no message revealing that application-a exists but belongs to
     // someone else.
     expect(response.statusCode).toBe(404);
-    expect(response.json()).toEqual({ error: "application not found" });
+    expect(response.json()).toEqual({
+      error: "application_not_found",
+      message: "application not found",
+    });
     await app.close();
   });
 
@@ -108,7 +111,10 @@ describe("application API", () => {
     });
 
     expect(response.statusCode).toBe(404);
-    expect(response.json()).toEqual({ error: "application not found" });
+    expect(response.json()).toEqual({
+      error: "application_not_found",
+      message: "application not found",
+    });
     await app.close();
   });
 
@@ -219,6 +225,7 @@ describe("application API", () => {
 
     expect(stale.statusCode).toBe(409);
     expect(stale.json().error).toBe("stale_event");
+    expect(stale.json().message).toBeDefined();
 
     const current = await app.inject({
       method: "GET",
@@ -249,6 +256,7 @@ describe("application API", () => {
 
     expect(response.statusCode).toBe(409);
     expect(response.json().error).toBe("invalid_transition");
+    expect(response.json().message).toBeDefined();
     await expect(
       prisma.loanApplication
         .findUniqueOrThrow({ where: { id: "application-a" } })
@@ -296,6 +304,7 @@ describe("application API", () => {
 
     expect(reopen.statusCode).toBe(409);
     expect(reopen.json().error).toBe("invalid_transition");
+    expect(reopen.json().message).toBeDefined();
     await app.close();
   });
 });
